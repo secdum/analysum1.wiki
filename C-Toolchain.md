@@ -172,7 +172,7 @@ Flawfinder uses a numeric risk system (0–5). The table below shows the mapping
 | `1` | **LOW** | Minor issues | Very low risk |
 | `0` | **INFO** | — | Informational only |
  
-### 4.3 Limitations
+### Limitations
  
 - Higher false positive rate, since detection is primarily lexical and pattern-based.
 - Limited semantic understanding of control flow and data flow.
