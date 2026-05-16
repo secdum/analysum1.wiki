@@ -91,7 +91,7 @@ cargo audit --json --db ./rustsec-db
 | cargo-audit Finding | Unified Level | Rationale |
 |---|---|---|
 | `vulnerability` - known CVE | **CRITICAL** | Confirmed vulnerability with a published advisory |
-| `warning` - unmaintained / yanked | **HIGH** | Dependency risk: no fixes will be issued if a flaw is found |
+| `warning` - unsound crate | **MEDIUM** | Soundness issue, not an active vulnerability |
 | `informational` | **INFO** | Advisory without direct security impact |
  
 **Examples by level:**
