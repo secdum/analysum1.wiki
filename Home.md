@@ -58,7 +58,8 @@ python secdojo_scan.py --lang c --path ./my_c_project
 # Scan everything
 python secdojo_scan.py --lang all --path ./monorepo
 ```
-
+# Scan and save results
+python secdojo_scan.py --lang all --path ./monorepo --output report.json
 The output is a SARIF 2.1.0 document containing one `run` per tool plus an aggregated `run` with deduplicated findings.
 
 ---
