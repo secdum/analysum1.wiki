@@ -76,7 +76,6 @@ The system is designed as a decoupled, containerized static analysis orchestrato
 | **Normalization** | Parsing raw log/JSON/text outputs into standardized objects. | Python SARIF Parsers, `secdojo.models` |
 | **Consolidation** | Aggregating all normalized findings into the final diagnostic report. | `secdojo_report.sarif` |
 
-See **[[Architecture Deep Dive]]** for detailed subsystem sequence diagrams.
 ---
 
 ## Why a Unified Scanner?
