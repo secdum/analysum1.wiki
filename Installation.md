@@ -1,5 +1,3 @@
-# Installation
-
 This page covers every way to get SecDojo Scanner running: native installation on Windows, Linux/macOS, Docker (recommended for reproducibility), and the unified container for full multi-language scans.
 
 ---
