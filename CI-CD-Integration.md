@@ -314,9 +314,9 @@ Recall the exit code convention from **[[CLI Reference]]**:
 
 | Code | CI Treatment |
 |------|--------------|
-| `0` | ✅ Job succeeds |
-| `1` | Configurable — typically ⚠️ warning, optionally ❌ fail |
-| `2` | ❌ Job fails (scan error) |
+| `0` | Job succeeds |
+| `1` | Configurable — typically warning, optionally fail |
+| `2` | Job fails (scan error) |
 
 Most CI systems treat any non-zero exit code as failure by default. Use `continue-on-error: true` (GitHub Actions), `allow_failure: true` (GitLab), or `catchError` blocks (Jenkins) when you want to upload SARIF even after a non-zero exit.
 
@@ -339,7 +339,7 @@ Cargo dependency downloads and Rust compilation dominate the cold-cache numbers.
 
 ## See Also
 
-- **[[CLI Reference]]** — exit codes and flag reference
-- **[[Docker Usage]]** — image options for CI
-- **[[SARIF Output Format]]** — how to consume the output
-- **[[Quick Start]]** — local workflow before automating
+- **[[CLI Reference]]** - exit codes and flag reference
+- **[[Docker Usage]]** - image options for CI
+- **[[SARIF Output Format]]** - how to consume the output
+- **[[Quick Start]]** - local workflow before automating
