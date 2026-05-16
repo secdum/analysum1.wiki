@@ -154,11 +154,9 @@ A `--lang rust --path ./myproj` invocation walks this path:
 4. `scan_raw` returns a top-level dict with keys `audit`, `geiger`, `clippy` and the project path
 5. `secdojo_scan.py` imports `scanners.rust_parser.parse_all_rust` and feeds it the raw dict
 6. `parse_all_rust` dispatches to `parse_audit`, `parse_geiger`, `parse_clippy` and concatenates the resulting `Finding` lists
-7. The orchestrator prints findings to the console (current behaviour) or, when invoked via `test_local.py`, passes the list to `scanners.rust_sarif.export_to_sarif` to write a SARIF file
-
+7. The orchestrator prints findings to the console, automatically generates SARIF reports for both languages, and optionally saves results to a file when `--output` is provided
 A `--lang c` scan is structurally identical, just with `c_scan` / `c_parser` / `c_sarif`.
-
-A `--lang all` scan runs the Rust pipeline first, then the C pipeline, then concatenates findings before emitting. (Full polyglot wiring is in progress under issue #34.)
+A `--lang all` scan runs the Rust pipeline first, then the C pipeline, then concatenates findings before emitting. 
 
 ---
 
