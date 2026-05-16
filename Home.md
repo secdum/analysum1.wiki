@@ -42,7 +42,6 @@ The goal is not to reinvent static analysis but to remove friction by giving tea
 ### Project
 - **[[Roadmap and Issues]]** - what is done, what is next
 - **[[Contributing]]** - how to add a tool, a parser, or a language
-- **[[FAQ]]** - common questions and pitfalls
 
 ---
 
