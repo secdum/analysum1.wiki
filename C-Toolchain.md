@@ -2,7 +2,7 @@
  
 Static analysis tools integrated into `secdojo-scan` for C and C++ security scanning. Results are normalized and exported in **SARIF 2.1.0** format.
  
-## 1. Overview
+## Overview
  
 C and C++ are powerful but prone to memory safety issues and security vulnerabilities. The `secdojo-scan` project integrates three static analysis tools, each with a different detection approach.
  
@@ -19,7 +19,7 @@ Common vulnerability classes targeted by this toolchain:
  
 ---
  
-## 2. Tool Summary
+## Tool Summary
  
 | Tool | Version | Analysis Type | Security Relevance | Native SARIF |
 |---|---|---|---|---|
@@ -29,7 +29,7 @@ Common vulnerability classes targeted by this toolchain:
  
 ---
  
-## 3. Cppcheck
+## Cppcheck
  
 **Purpose:** Static analysis tool for C/C++ that detects bugs, undefined behaviour, dangerous coding constructs, portability and performance issues.
  
@@ -42,7 +42,7 @@ Common vulnerability classes targeted by this toolchain:
 - Memory leaks, use-after-free, double free
 - Integer/logic issues and undefined behaviour
 - Portability and API misuse issues
-### 3.1 Key Flags
+### Key Flags
  
 ```bash
 cppcheck [FLAGS] <source-file-or-directory>
@@ -75,7 +75,7 @@ cppcheck --enable=all --xml --xml-version=2 src/ 2> results.xml
 cppcheck --project=compile_commands.json -j 4 --enable=all
 ```
  
-### 3.2 Severity Mapping
+### Severity Mapping
  
 Cppcheck uses its own severity vocabulary. The table below shows how each level maps to the unified format used by `secdojo-scan`:
  
@@ -108,7 +108,7 @@ LOW (style):
   - Variable naming conventions
 ```
  
-### 3.3 Limitations
+### Limitations
  
 - May miss vulnerabilities that depend heavily on runtime behaviour or full program intent.
 - Requires proper configuration or project import for best results, especially in complex builds.
@@ -116,7 +116,7 @@ LOW (style):
 - No native SARIF output; results in XML must be converted externally before being consumed by the pipeline.
 ---
  
-## 4. Flawfinder
+## Flawfinder
  
 **Purpose:** Security-focused static analysis tool for C/C++ that quickly scans source code for potentially dangerous functions and insecure coding patterns.
  
@@ -128,7 +128,7 @@ LOW (style):
 - Format string issues via user-controlled format strings
 - Race-condition related temporary file usage (`tmpnam`, `mktemp`)
 - Weak input validation patterns
-### 4.1 Key Flags
+### Key Flags
  
 ```bash
 flawfinder [FLAGS] <source-files-or-directory>
@@ -159,7 +159,7 @@ flawfinder --sarif --minlevel=3 src/ > results.sarif
 flawfinder --quiet --context --sarif src/
 ```
  
-### 4.2 Severity Mapping
+### Severity Mapping
  
 Flawfinder uses a numeric risk system (0–5). The table below shows the mapping to the unified format, with function examples at each level:
  
@@ -179,7 +179,7 @@ Flawfinder uses a numeric risk system (0–5). The table below shows the mapping
 - Can flag dangerous functions even when surrounding validation makes them safe.
 ---
  
-## 5. Semgrep
+## Semgrep
  
 **Purpose:** Rule-based static analysis tool that detects insecure code patterns, vulnerabilities, and project-specific anti-patterns using structural pattern matching.
  
@@ -191,7 +191,7 @@ Flawfinder uses a numeric risk system (0–5). The table below shows the mapping
 - Injection-prone patterns (OS command injection, SQL injection)
 - Hardcoded secrets or dangerous configurations (depending on rules)
 - Project-specific anti-patterns through custom rules
-### 5.1 Key Flags
+### Key Flags
  
 ```bash
 semgrep scan [FLAGS] --config=<rules> <target>
@@ -220,7 +220,7 @@ semgrep scan --config=auto --sarif-output=results.sarif src/
 semgrep ci --config=auto --error
 ```
  
-### 5.2 Severity Mapping
+### Severity Mapping
  
 Semgrep uses 3 base severity levels. The unified level may be **increased** (never reduced) based on the associated CWE:
  
@@ -232,7 +232,7 @@ Semgrep uses 3 base severity levels. The unified level may be **increased** (nev
  
 > **Note:** The CWE override only increases severity, it never lowers it. A `WARNING` finding with `CWE-120` is upgraded to **CRITICAL**, not kept at MEDIUM.
  
-### 5.3 CWE-Based Severity Overrides
+### CWE-Based Severity Overrides
  
 Regardless of tool, certain CWEs always enforce a minimum severity level:
  
@@ -266,14 +266,14 @@ Regardless of tool, certain CWEs always enforce a minimum severity level:
 | CWE-401 | Memory Leak |
 | CWE-457 | Use of Uninitialized Variable |
  
-### 5.4 Limitations
+### Limitations
  
 - Quality depends heavily on the selected ruleset; poor rules yield poor results.
 - Can miss issues outside the expressiveness of available rules or requiring deeper whole-program analysis.
 - `--config auto` is convenient but rule selection may vary; should be reviewed for consistency in reproducible work.
 ---
  
-## 6. Output Formats
+## Output Formats
  
 All parsers must normalize results to **SARIF 2.1.0**. The `tool.driver.name` field identifies the generating tool. Severities are mapped to the SARIF `level` field as follows:
  
@@ -291,7 +291,7 @@ All parsers must normalize results to **SARIF 2.1.0**. The `tool.driver.name` fi
  
 ---
  
-## 7. Installation
+## Installation
  
 > Python-based tools (`flawfinder`, `semgrep`) are best installed with `pipx` for environment isolation. `cppcheck` is typically installed via the system package manager.
  
