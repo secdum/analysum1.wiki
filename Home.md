@@ -94,6 +94,6 @@ You still benefit from the depth of each individual scanner but with the advanta
 
 ---
 
-## License and Authors
+## Authors
 
 This project was built by the **secdum/analysum** team as part of a university security engineering course. See the repository for individual contributions.
