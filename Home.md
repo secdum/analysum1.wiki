@@ -20,29 +20,29 @@ The goal is not to reinvent static analysis but to remove friction by giving tea
 ## Quick Links
 
 ### Getting Started
-- **[[Installation]]** — system requirements and tool setup
-- **[[Quick Start]]** — your first scan in under five minutes
-- **[[CLI Reference]]** — every flag, every option
+- **[[Installation]]** - system requirements and tool setup
+- **[[Quick Start]]** - your first scan in under five minutes
+- **[[CLI Reference]]** - every flag, every option
 
 ### Architecture
-- **[[Architecture Overview]]** — modules, data flow, design decisions
-- **[[Findings Schema]]** — the unified internal data model
-- **[[SARIF Output Format]]** — how results map to SARIF 2.1.0
-- **[[Severity Mapping]]** — how each tool's severity becomes a unified level
+- **[[Architecture Overview]]** - modules, data flow, design decisions
+- **[[Findings Schema]]** - the unified internal data model
+- **[[SARIF Output Format]]** - how results map to SARIF 2.1.0
+- **[[Severity Mapping]]** - how each tool's severity becomes a unified level
 
 ### Per-Language Guides
-- **[[C Toolchain]]** — Cppcheck, Flawfinder, Semgrep details
-- **[[Rust Toolchain]]** — cargo-audit, cargo-geiger, cargo-clippy details
+- **[[C Toolchain]]** - Cppcheck, Flawfinder, Semgrep details
+- **[[Rust Toolchain]]** - cargo-audit, cargo-geiger, cargo-clippy details
 
 ### Operations
-- **[[Docker Usage]]** — containerized scanning
-- **[[CI/CD Integration]]** — GitHub Actions and beyond
-- **[[Testing and Validation]]** — fixtures, real-repo testing, evaluation results
+- **[[Docker Usage]]** - containerized scanning
+- **[[CI/CD Integration]]** - GitHub Actions and beyond
+- **[[Testing and Validation]]** - fixtures, real-repo testing, evaluation results
 
 ### Project
-- **[[Roadmap and Issues]]** — what is done, what is next
-- **[[Contributing]]** — how to add a tool, a parser, or a language
-- **[[FAQ]]** — common questions and pitfalls
+- **[[Roadmap and Issues]]** - what is done, what is next
+- **[[Contributing]]** - how to add a tool, a parser, or a language
+- **[[FAQ]]** - common questions and pitfalls
 
 ---
 
