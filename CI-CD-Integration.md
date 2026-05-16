@@ -4,94 +4,193 @@ This page shows how to embed SecDojo Scanner in CI/CD pipelines. The primary exa
 
 ## Why CI Integration Matters
 
-Static analysis is most valuable when it runs **automatically on every change**. Manual scans miss the moment of intent,because by the time someone notices a vulnerability in code that landed three weeks ago, the author has moved on. CI integration shifts the feedback loop to seconds after the commit.
+Static analysis is most valuable when it runs **automatically on every change**. Manual scans miss the moment of intent, because by the time someone notices a vulnerability in code that landed three weeks ago, the author has moved on. CI integration shifts the feedback loop to seconds after the commit.
 
 The two most common patterns:
 
-1. **Block bad merges** - fail the PR check if new findings appear
-2. **Track findings over time** - upload SARIF to a dashboard regardless of pass/fail
+1. **Block bad merges** — fail the PR check if new findings appear
+2. **Track findings over time** — upload SARIF to a dashboard regardless of pass/fail
 
 Both are supported.
 
 ---
 
-## GitHub Actions: Minimal Example
+## GitHub Actions: The Project's Own CI
 
-A self-contained workflow that scans your repo on every push and PR:
+The project uses two workflows:
+
+### `ci.yml` — Runs on every push/PR
+
+Tests the scanner against known vulnerable code in `examples/`. Uses `set +e` to handle exit code 1 (findings found) without failing the job:
 
 ```yaml
-# .github/workflows/secdojo-scan.yml
-name: SecDojo Security Scan
+name: SecDojo-Scan CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
+    branches: [main, develop]
 
 jobs:
-  scan:
+  security-and-test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
+      - name: Build Unified Docker Image
+        run: docker build -f Dockerfile.unified -t secdojo-scanner:test .
 
-      - name: Install C tools
+      - name: Run Tool Against C Test Files
         run: |
-          sudo apt-get update
-          sudo apt-get install -y cppcheck flawfinder
-          pip install semgrep
+          set +e
+          docker run --rm secdojo-scanner:test \
+            python3 secdojo/secdojo_scan.py --lang c --path examples/c_vun_codes
+          EXIT_CODE=$?
+          set -e
+          if [ $EXIT_CODE -eq 0 ] || [ $EXIT_CODE -eq 1 ]; then
+            echo "C Scan passed (exit code $EXIT_CODE)."
+            exit 0
+          else
+            echo "C Scan failed with runtime error (exit code $EXIT_CODE)."
+            exit $EXIT_CODE
+          fi
 
-      - name: Install Rust tools
+      - name: Run Tool Against Rust Test Repository
         run: |
-          rustup component add clippy
-          cargo install cargo-audit
-          cargo install cargo-geiger
+          set +e
+          docker run --rm secdojo-scanner:test \
+            python3 secdojo/secdojo_scan.py --lang rust --path examples/rust_insecure
+          EXIT_CODE=$?
+          set -e
+          if [ $EXIT_CODE -eq 0 ] || [ $EXIT_CODE -eq 1 ]; then
+            echo "Rust Scan passed (exit code $EXIT_CODE)."
+            exit 0
+          else
+            echo "Rust Scan failed with runtime error (exit code $EXIT_CODE)."
+            exit $EXIT_CODE
+          fi
 
-      - name: Clone SecDojo Scanner
-        uses: actions/checkout@v4
-        with:
-          repository: secdum/analysum
-          path: secdojo
-
-      - name: Run scan
-        run: python3 secdojo/secdojo/secdojo_scan.py --lang all --path .
+      - name: Run Tool Against Combined Test Repository
+        run: |
+          set +e
+          docker run --rm secdojo-scanner:test \
+            python3 secdojo/secdojo_scan.py --lang all --path examples/vuln-test-final
+          EXIT_CODE=$?
+          set -e
+          if [ $EXIT_CODE -eq 0 ] || [ $EXIT_CODE -eq 1 ]; then
+            echo "Combined scan passed (exit code $EXIT_CODE)."
+            exit 0
+          else
+            echo "Combined scan failed with runtime error (exit code $EXIT_CODE)."
+            exit $EXIT_CODE
+          fi
 ```
 
-This installs every dependency in the runner, clones SecDojo as a sibling repository, and runs the scan. Acceptable for an initial setup; slower than the Docker variant.
+The key pattern is `set +e` before `docker run` to prevent bash from aborting on exit code 1 (which means "findings found", not "error"). Exit code 2 (runtime error) still fails the job.
+
+### `upload-evidence.yml` — Runs on tag push
+
+Automatically detects C and Rust files in the repo, runs the appropriate scans, and attaches evidence to a GitHub Release:
+
+```yaml
+name: Upload Evidence to Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  release-evidence:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build scanner image
+        run: docker build -f Dockerfile.unified -t secdojo-scanner:release .
+
+      - name: Detect scan targets
+        id: detect
+        run: |
+          has_c=false
+          has_rust=false
+          if find . -name "*.c" -o -name "*.h" | grep -q .; then
+            has_c=true
+          fi
+          if find . -name "Cargo.toml" | grep -q .; then
+            has_rust=true
+          fi
+          echo "has_c=$has_c" >> "$GITHUB_OUTPUT"
+          echo "has_rust=$has_rust" >> "$GITHUB_OUTPUT"
+
+      - name: Run C Scan
+        if: steps.detect.outputs.has_c == 'true'
+        run: |
+          set +e
+          docker run --rm \
+            -v ${{ github.workspace }}:/workspace \
+            -w /workspace \
+            secdojo-scanner:release \
+            python3 secdojo/secdojo_scan.py --lang c --path /workspace
+          echo "C scan exit code: $?"
+          set -e
+        continue-on-error: true
+
+      - name: Run Rust Scan
+        if: steps.detect.outputs.has_rust == 'true'
+        run: |
+          set +e
+          docker run --rm \
+            -v ${{ github.workspace }}:/workspace \
+            -w /workspace \
+            secdojo-scanner:release \
+            python3 secdojo/secdojo_scan.py --lang rust --path /workspace
+          echo "Rust scan exit code: $?"
+          set -e
+        continue-on-error: true
+
+      - name: Collect and zip evidence
+        run: |
+          mkdir -p evidence
+          find . -maxdepth 4 \
+            \( -name "*.sarif" -o -name "*_report*" \) \
+            ! -path "*/evidence/*" ! -path "*/.git/*" \
+            -exec cp {} evidence/ \;
+          zip -r evidence.zip evidence/
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: evidence.zip
+          generate_release_notes: true
+```
+
+This workflow is **versatile** — it auto-detects what languages exist in any repository. Push a tag (`git tag v1.1.0 && git push origin v1.1.0`) and the Release is created with scan evidence attached.
 
 ---
 
-## GitHub Actions: Using the Docker Image
+## Saving Results in CI
 
-A faster, more reproducible variant uses the pre-built unified Docker image:
+Use the `--output` flag to save structured results alongside the console output:
 
 ```yaml
-name: SecDojo Security Scan
-
-on:
-  push:
-    branches: [main]
-  pull_request:
-
-jobs:
-  scan:
-    runs-on: ubuntu-latest
-    container:
-      image: ghcr.io/secdum/secdojo-scanner:latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Run scan
-        run: python3 /app/secdojo/secdojo_scan.py --lang all --path .
+- name: Run scan with saved output
+  run: |
+    set +e
+    docker run --rm \
+      -v ${{ github.workspace }}:/workspace \
+      -w /workspace \
+      secdojo-scanner:test \
+      python3 secdojo/secdojo_scan.py --lang all --path /workspace \
+        --output /workspace/report.json
+    set -e
+  continue-on-error: true
 ```
 
-The `container:` key tells GitHub Actions to run every step inside the scanner image. The checkout still happens in the runner workspace, which is automatically available inside the container.
-
-**Note**: this assumes the image has been pushed to GitHub Container Registry (`ghcr.io`). If it hasn't, replace with your own registry path or fall back to the build-and-run pattern in **[[Docker Usage]]**.
+Supported formats: `.json` (structured) and `.txt` (plain text without ANSI colors).
 
 ---
 
@@ -100,24 +199,25 @@ The `container:` key tells GitHub Actions to run every step inside the scanner i
 To make findings appear in the **Security → Code scanning** tab of your repository:
 
 ```yaml
-- name: Run scan and produce SARIF
+- name: Run scan
   run: |
-    python3 secdojo/secdojo_scan.py --lang all --path . > results.sarif
+    set +e
+    python3 secdojo/secdojo_scan.py --lang all --path .
+    set -e
   continue-on-error: true
 
 - name: Upload SARIF
   if: always()
   uses: github/codeql-action/upload-sarif@v3
   with:
-    sarif_file: results.sarif
+    sarif_file: secdojo_report.sarif
     category: secdojo-scan
 ```
 
 Two important details:
 
 - **`continue-on-error: true`** on the scan step ensures findings don't fail the job *before* the SARIF gets uploaded
-- **`if: always()`** on the upload step runs even when the scan step failed
-- **`category:`** distinguishes SecDojo findings from other scanners' findings on the same repo (CodeQL, Dependabot, etc.)
+- **`if: always()`** on the upload step runs even when the scan step returned exit code 1
 
 Once uploaded, findings appear in the GitHub UI with file annotations, severity badges, and per-PR diffs.
 
@@ -125,37 +225,61 @@ Once uploaded, findings appear in the GitHub UI with file annotations, severity 
 
 ## Failing Builds on Findings
 
-If you want PRs to fail when new findings appear:
+The scanner now uses meaningful exit codes:
+
+| Code | Meaning | CI Treatment |
+|------|---------|--------------|
+| `0` | No findings | Job succeeds |
+| `1` | Findings detected | Configurable — pass or fail |
+| `2` | Runtime error | Job fails |
+
+To **fail on any findings**:
 
 ```yaml
 - name: Run scan
   run: python3 secdojo/secdojo_scan.py --lang all --path .
-  # Exit code 1 (findings) and 2 (errors) both fail the step
+  # Exit code 1 (findings) fails the step automatically
 ```
 
-To allow some findings (e.g., LOW only) but fail on others, post-process the SARIF:
+To **allow findings but fail on errors only**:
 
 ```yaml
 - name: Run scan
-  run: python3 secdojo/secdojo_scan.py --lang all --path . > results.sarif
+  run: |
+    set +e
+    python3 secdojo/secdojo_scan.py --lang all --path .
+    EXIT_CODE=$?
+    set -e
+    if [ $EXIT_CODE -eq 2 ]; then
+      echo "Scan error"
+      exit 1
+    fi
+```
+
+To **fail only on critical/high findings**, post-process the SARIF:
+
+```yaml
+- name: Run scan
+  run: |
+    set +e
+    python3 secdojo/secdojo_scan.py --lang all --path .
+    set -e
   continue-on-error: true
 
 - name: Fail on critical/high findings
   run: |
-    HIGH_COUNT=$(jq '[.runs[].results[] | select(.level=="error")] | length' results.sarif)
+    HIGH_COUNT=$(jq '[.runs[].results[] | select(.level=="error")] | length' secdojo_report.sarif)
     echo "High-severity findings: $HIGH_COUNT"
     if [ "$HIGH_COUNT" -gt 0 ]; then
       exit 1
     fi
 ```
 
-The SARIF format makes this filtering tractable. See **[[SARIF Output Format]]** for more `jq` recipes.
-
 ---
 
 ## Caching for Speed
 
-Repeated CI runs benefit enormously from caching the Rust toolchain and Cargo registry:
+Repeated CI runs benefit from caching the Rust toolchain and Cargo registry:
 
 ```yaml
 - name: Cache cargo
@@ -186,32 +310,25 @@ For Semgrep, cache its rule downloads:
 
 ## Multi-Language Repositories
 
-For repos with C and Rust in different subdirectories, run each scan separately and combine SARIF results:
+For repos with C and Rust in different subdirectories, run each scan separately:
 
 ```yaml
 - name: Scan C subtree
-  run: python3 secdojo/secdojo_scan.py --lang c --path ./c_module > c.sarif
+  run: |
+    set +e
+    python3 secdojo/secdojo_scan.py --lang c --path ./c_module --output c_report.json
+    set -e
   continue-on-error: true
 
 - name: Scan Rust subtree
-  run: python3 secdojo/secdojo_scan.py --lang rust --path ./rust_module > rust.sarif
-  continue-on-error: true
-
-- name: Combine SARIF
   run: |
-    jq -s '{
-      "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
-      "version": "2.1.0",
-      "runs": [.[0].runs[], .[1].runs[]]
-    }' c.sarif rust.sarif > combined.sarif
-
-- name: Upload combined SARIF
-  uses: github/codeql-action/upload-sarif@v3
-  with:
-    sarif_file: combined.sarif
+    set +e
+    python3 secdojo/secdojo_scan.py --lang rust --path ./rust_module --output rust_report.json
+    set -e
+  continue-on-error: true
 ```
 
-This pattern avoids the overhead of `--lang all` when the subtrees are small and well-separated.
+When using `--lang all`, the target path must contain both a `Cargo.toml` (for Rust tools) and `.c`/`.h` files (for C tools) in the same directory tree.
 
 ---
 
@@ -229,29 +346,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Build scanner
+        run: docker build -f Dockerfile.unified -t secdojo-scanner:weekly .
+
       - name: Full polyglot scan
-        run: python3 secdojo/secdojo_scan.py --lang all --path . --timeout 1800
+        run: |
+          set +e
+          docker run --rm \
+            -v ${{ github.workspace }}:/workspace \
+            -w /workspace \
+            secdojo-scanner:weekly \
+            python3 secdojo/secdojo_scan.py --lang all --path /workspace \
+              --output /workspace/weekly-report.json
+          set -e
+        continue-on-error: true
 ```
 
-Weekly scheduled scans catch issues introduced by dependency updates, new RustSec advisories, or rule database changes — things that don't appear on per-PR diffs.
-
----
-
-## Self-Hosted Runners
-
-For controlled environments (banking, government, hardware constraints), the project ships a self-hosted runner Docker image via the root-level `Dockerfile`. See **[[Docker Usage]]** for the runner build process.
-
-Once registered with GitHub:
-
-```yaml
-jobs:
-  scan:
-    runs-on: [self-hosted, linux, secdojo]
-    steps:
-      # ...same as before
-```
-
-The `[self-hosted, linux, secdojo]` label set must match the runner's registration. Self-hosted runners are useful when you need pre-installed toolchains, network access to private dependencies, or compliance with on-prem policies.
+Weekly scheduled scans catch issues introduced by dependency updates, new RustSec advisories, or rule database changes.
 
 ---
 
@@ -266,13 +378,15 @@ secdojo:
   stage: scan
   image: ghcr.io/secdum/secdojo-scanner:latest
   script:
-    - python3 /app/secdojo/secdojo_scan.py --lang all --path .
+    - python3 /app/secdojo/secdojo_scan.py --lang all --path . --output report.json
   artifacts:
     when: always
     paths:
-      - results.sarif
+      - secdojo_report.sarif
+      - report.json
     reports:
-      sast: results.sarif  # GitLab understands SARIF as SAST report
+      sast: secdojo_report.sarif
+  allow_failure: true  # exit code 1 (findings) should not block the pipeline
 ```
 
 GitLab's SAST integration reads SARIF directly. Findings appear in the **Security & Compliance → Vulnerability Report** UI.
@@ -291,13 +405,17 @@ pipeline {
   stages {
     stage('Scan') {
       steps {
-        sh 'python3 /app/secdojo/secdojo_scan.py --lang all --path . > results.sarif'
+        sh '''
+          set +e
+          python3 /app/secdojo/secdojo_scan.py --lang all --path . --output report.json
+          set -e
+        '''
       }
     }
     stage('Publish') {
       steps {
-        archiveArtifacts artifacts: 'results.sarif'
-        recordIssues tool: sarif(pattern: 'results.sarif')
+        archiveArtifacts artifacts: 'secdojo_report.sarif, report.json'
+        recordIssues tool: sarif(pattern: 'secdojo_report.sarif')
       }
     }
   }
@@ -305,20 +423,6 @@ pipeline {
 ```
 
 The `recordIssues` step requires the Jenkins Warnings Next Generation plugin, which has native SARIF support.
-
----
-
-## Exit Code Semantics in CI
-
-Recall the exit code convention from **[[CLI Reference]]**:
-
-| Code | CI Treatment |
-|------|--------------|
-| `0` | Job succeeds |
-| `1` | Configurable — typically warning, optionally fail |
-| `2` | Job fails (scan error) |
-
-Most CI systems treat any non-zero exit code as failure by default. Use `continue-on-error: true` (GitHub Actions), `allow_failure: true` (GitLab), or `catchError` blocks (Jenkins) when you want to upload SARIF even after a non-zero exit.
 
 ---
 
@@ -339,7 +443,7 @@ Cargo dependency downloads and Rust compilation dominate the cold-cache numbers.
 
 ## See Also
 
-- **[[CLI Reference]]** - exit codes and flag reference
-- **[[Docker Usage]]** - image options for CI
-- **[[SARIF Output Format]]** - how to consume the output
-- **[[Quick Start]]** - local workflow before automating
+- **[[CLI Reference]]** — exit codes and flag reference
+- **[[Docker Usage]]** — image options for CI
+- **[[SARIF Output Format]]** — how to consume the output
+- **[[Quick Start]]** — local workflow before automating
