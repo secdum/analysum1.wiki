@@ -1,5 +1,3 @@
-# Quick Start
-
 This guide takes you from a clean clone to your first scan report in under five minutes. It assumes you have completed **[[Installation]]**.
 
 ---
