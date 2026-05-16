@@ -99,6 +99,17 @@ Two destinations, depending on how you invoke the scanner:
 
 By default, findings are printed to stdout in a human-readable colorized format, one block per finding. This is what you see when you run the commands above.
 
+### File output (via CLI flag)
+
+```bash
+# JSON report
+python3 secdojo/secdojo_scan.py --lang all --path examples/vuln-test-final --output report.json
+
+# Plain text report (no colors)
+python3 secdojo/secdojo_scan.py --lang rust --path examples/rust_insecure --output results.txt
+```
+
+This is the simplest way to save results. The SARIF reports are also generated automatically alongside the `--output` file.
 ### SARIF File (programmatic)
 
 To generate a SARIF 2.1.0 report, you can call the C scanner directly:
