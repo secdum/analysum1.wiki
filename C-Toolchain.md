@@ -1,4 +1,4 @@
-# C Toolchain - Cppcheck, Flawfinder, Semgrep
+# Cppcheck, Flawfinder, Semgrep
  
 Static analysis tools integrated into `secdojo-scan` for C and C++ security scanning. Results are normalized and exported in **SARIF 2.1.0** format.
  
