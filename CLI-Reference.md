@@ -21,6 +21,7 @@ The orchestrator lives in `secdojo/secdojo_scan.py` and imports parsers and scan
 | `--timeout` | integer (seconds) | No | 300 | Maximum execution time per tool invocation |
 | `--max-files` | integer | No | unlimited | Soft cap on files analyzed (useful for very large repos) |
 | `-h`, `--help` | flag | No | - | Print help and exit |
+| `--output` | path | No | - | Save results to `.json` or `.txt` file (without ANSI colors) |
 
 **Note on current implementation status**: `--timeout` and `--max-files` are documented in `docs/cli_spec.md` as part of the design but may not be fully wired through every code path yet. Treat them as forward-looking until issue *"Improve CLI output (summary and formatting)"* (#37) is closed.
 
