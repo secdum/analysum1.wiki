@@ -16,11 +16,11 @@ The orchestrator lives in `secdojo/secdojo_scan.py` and imports parsers and scan
 
 | Flag | Type | Required | Default | Description |
 |------|------|----------|---------|-------------|
-| `--lang` | `rust` \| `c` \| `all` | Yes (when not in wizard mode) | — | Selects which language pipeline to run |
-| `--path` | path | Yes (when not in wizard mode) | — | Path to the target repository (file or directory) |
+| `--lang` | `rust` \| `c` \| `all` | Yes (when not in wizard mode) | - | Selects which language pipeline to run |
+| `--path` | path | Yes (when not in wizard mode) | - | Path to the target repository (file or directory) |
 | `--timeout` | integer (seconds) | No | 300 | Maximum execution time per tool invocation |
 | `--max-files` | integer | No | unlimited | Soft cap on files analyzed (useful for very large repos) |
-| `-h`, `--help` | flag | No | — | Print help and exit |
+| `-h`, `--help` | flag | No | - | Print help and exit |
 
 **Note on current implementation status**: `--timeout` and `--max-files` are documented in `docs/cli_spec.md` as part of the design but may not be fully wired through every code path yet. Treat them as forward-looking until issue *"Improve CLI output (summary and formatting)"* (#37) is closed.
 
@@ -36,8 +36,8 @@ python3 secdojo/secdojo_scan.py
 
 The wizard prompts:
 
-1. **Language selection** — `1` for Rust, `2` for C, `3` for All
-2. **Repository path** — the directory you want scanned
+1. **Language selection** - `1` for Rust, `2` for C, `3` for All
+2. **Repository path** - the directory you want scanned
 
 This mode exists for demos and first-time users. CI and scripts should always use explicit flags.
 
@@ -127,9 +127,9 @@ If you are running inside Docker, the unified image sets `PATH` to include `/roo
 
 The CLI currently uses ANSI-colored print statements with three implicit verbosity levels:
 
-- `[INFO]` — progress and configuration messages
-- `[OK]` — successful steps
-- `[ERROR]` — fatal problems
+- `[INFO]` - progress and configuration messages
+- `[OK]` - successful steps
+- `[ERROR]` - fatal problems
 
 There is no `--verbose` or `--quiet` flag yet. The Python `logging` module is configured in `scanners/rust_scan.py` with `logger = logging.getLogger(__name__)`, so you can control internal scan-engine verbosity by setting up a root logger in a wrapper script:
 
@@ -146,7 +146,7 @@ A proper `--verbose` flag is part of issue #37 (*Improve CLI output*).
 
 ## Behaviour with Non-Existent Paths
 
-If `--path` points to a directory that does not exist, the scanner currently prints an error and exits with code `2`. If the directory exists but contains no files of the selected language, individual tools will return empty results — the scan still succeeds with exit code `0`.
+If `--path` points to a directory that does not exist, the scanner currently prints an error and exits with code `2`. If the directory exists but contains no files of the selected language, individual tools will return empty results and the scan still succeeds with exit code `0`.
 
 This soft handling is intentional: a monorepo with C in one subfolder and Rust in another should not fail when scanned with `--lang rust` simply because the C folder exists.
 
@@ -167,12 +167,12 @@ cppcheck --enable=all --xml --xml-version=2 ./src 2> cppcheck.xml
 semgrep --config=p/security-audit ./src
 ```
 
-The orchestrator's contribution is the **normalization and aggregation** — not the analysis itself. See **[[Architecture Overview]]** for how each tool's output is transformed.
+The orchestrator's contribution is the **normalization and aggregation**, not the analysis itself. See **[[Architecture Overview]]** for how each tool's output is transformed.
 
 ---
 
 ## See Also
 
-- **[[Quick Start]]** — your first scan walkthrough
-- **[[Architecture Overview]]** — how the CLI dispatches to scanners
-- **[[CI/CD Integration]]** — embedding the CLI in pipelines
+- **[[Quick Start]]** - your first scan walkthrough
+- **[[Architecture Overview]]** - how the CLI dispatches to scanners
+- **[[CI/CD Integration]]** - embedding the CLI in pipelines
