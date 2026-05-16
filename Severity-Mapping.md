@@ -20,7 +20,7 @@ During the final export to SARIF (in `rust_sarif.py`), these are compressed:
 - `MEDIUM` ➔ `warning`
 - `LOW`, `INFO` ➔ `note`
 
-*(Note: Some parsers currently bypass the five-level scale and emit `error`/`warning`/`note` directly to `Finding.severity` based on early design decisions, which are safely passed through to the SARIF emitter.)*
+*(Note: Most of the Rust parsers currently bypass the five-level scale and emit `error`/`warning`/`note` directly to `Finding.severity` based on early design decisions, which are safely passed through to the SARIF emitter.)*
 
 ---
 
@@ -35,17 +35,19 @@ During the final export to SARIF (in `rust_sarif.py`), these are compressed:
   - CVSS `>= 4.0` ➔ mapped directly to `warning`
   - CVSS `< 4.0`  ➔ mapped directly to `note`
   - If no CVSS score is provided, it defaults to `error`.
-- **Unmaintained Crates**: These are always mapped directly to `warning`.
+- **Advisories/Warnings (Unmaintained or Unsound)**: Crates flagged specifically under the `unmaintained` or `unsound` categories are mapped directly to `warning`. Any other warning category is conservatively mapped to `error`.
 
 #### `cargo-geiger`
 `cargo-geiger` counts instances of `unsafe` code (functions, expressions, traits, impls, methods) across a crate.
-The sum total of unsafe constructs determines the severity:
-- `> 50` unsafe constructs ➔ `HIGH`
-- `> 10` unsafe constructs ➔ `MEDIUM`
-- `<= 10` unsafe constructs ➔ `LOW`
+The parser bypasses the internal five-level scale and maps the sum total of unsafe constructs directly to SARIF levels:
+- `> 50` unsafe constructs ➔ `error`
+- `> 10` unsafe constructs ➔ `warning`
+- `<= 10` unsafe constructs ➔ `note`
 
 #### `clippy`
-Clippy emits various levels of diagnostic messages. The parser ignores everything except `warning` and `error` messages. These are translated using an internal severity map, converting native Rust compiler severity into the unified vocabulary (e.g., mapping native warnings to `MEDIUM`).
+Clippy emits various levels of diagnostic messages. The parser ignores everything except `warning` and `error` messages. It bypasses the internal five-level scale and maps the native Rust compiler severity directly to the unified SARIF vocabulary:
+- Native `error` ➔ mapped directly to `error`
+- Native `warning` ➔ mapped directly to `warning`
 
 ---
 
